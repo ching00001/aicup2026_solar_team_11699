@@ -1,0 +1,19 @@
+# qxh_ire5.yaml plus both DINOv2-L members (lgq0-2, lgx0-2) in the plain mean: 15 IR classifiers.
+base: qxh_ire5.yaml
+ir:
+  classifiers:
+    - work/cls_IR_dinoQ0_full.pt
+    - work/cls_IR_dinoQ1_full.pt
+    - work/cls_IR_dinoQ2_full.pt
+    - work/cls_IR_lgq0_full.pt
+    - work/cls_IR_lgq1_full.pt
+    - work/cls_IR_lgq2_full.pt
+    - work/cls_IR_rctx0_full.pt
+    - work/cls_IR_rctx1_full.pt
+    - work/cls_IR_rctx2_full.pt
+    - work/cls_IR_lgx0_full.pt
+    - work/cls_IR_lgx1_full.pt
+    - work/cls_IR_lgx2_full.pt
+    - work/cls_IR_hctx0_full.pt
+    - work/cls_IR_hctx1_full.pt
+    - work/cls_IR_hctx2_full.pt

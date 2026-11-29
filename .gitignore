@@ -1,0 +1,9 @@
+# official competition data (not redistributable): place it here yourself
+9_16_train_set/
+9_30_test_set/
+# weights, downloaded models, caches and generated files
+work/
+submissions/*
+!submissions/.gitkeep
+__pycache__/
+*.pt

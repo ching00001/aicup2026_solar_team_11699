@@ -1,0 +1,7 @@
+# qxh.yaml with the final IR polygons from inverse rendering of the non-black mask (src/ir_render.py):
+# the outer edges come from the integer quads whose PIL fill reproduces the mask, edges hidden inside
+# touching arrays keep the snapped quad + (0.2, 0.25) shift of qxh_tr. Offset truncated -> true vertex:
+# 0 in images of small panels (median under 3000 px; integer GT vertices dominate on train), 0.2 otherwise
+# (val). Train small-panel images: IoU 1500-3000 px 0.9639 -> 0.9734 (analysis/2026-10-25/render_pred_test.py).
+base: qxh.yaml
+ir_render: {shift: [0.2, 0.25], lam: 0.5, tau: 1, c_small: 0.0, c_large: 0.2, split: 3000, workers: 4}

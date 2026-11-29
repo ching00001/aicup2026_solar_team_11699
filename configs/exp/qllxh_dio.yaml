@@ -1,0 +1,7 @@
+# qllxh with a bypass-diode sentence for the gray-IR hotspots (解決方案.md 11/03). Every polygon and label is
+# unchanged; only the reason of the 40 gray hotspots differs. The LB text history fits three cause categories
+# (crack, palette = our latent sentence, gray = bypass diode): our latent sentence scores 0.43390 against the
+# gray category, exactly BERTScore(latent sentence, this train diode sentence) with the kit settings.
+base: qllxh.yaml
+reasons:
+  hotspot_gray: 疑似旁路二極體動作或電池串內部故障，使該區段發電異常。

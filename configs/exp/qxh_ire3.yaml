@@ -1,0 +1,6 @@
+# qxh_ire.yaml with offset 1/3 in every IR image (gray ones too). Held-out small-panel scenes, segmenter
+# that never saw them: best c 0.3-0.4 (analysis/2026-10-25/render_c_scan.py --holdout); val large panels:
+# 0.2 and 1/3 equal. The integer-vertex style that preferred c = 0 is one train scene group only.
+base: qxh_ire.yaml
+ir_render: {c_small: 0.3333, c_large: 0.3333}
+eo_render: {workers: 10}

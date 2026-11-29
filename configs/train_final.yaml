@@ -1,0 +1,49 @@
+# Training configuration of the FINAL submission only (python run_train.py --config configs/train_final.yaml):
+# every weight file that run_final.py (configs/exp/qllxh_dio.yaml + src/postprocess.py) needs, and nothing else.
+# A subset of configs/train.yaml with identical commands (train.yaml also holds the experiment generations).
+# Time on an RTX 5060 Ti, from the training records: about 17 h (DINOv2-B 252 px ~19 min a seed, hctx 448 px
+# ~55 min, DINOv2-L ~57 min, V1 segmenter ~1 h).
+splits: {thr: 0.9, seed: 5}                 # scene-grouped train/val split (src/make_splits.py)
+
+seg:                                        # name -> work/runs/<name>/weights/best.pt (src/train_yolo.py)
+  seg_EO:        {mod: EO, model: yolo11s-seg.pt, imgsz: 1280, batch: 4, epochs: 30, full: false}  # EO panels
+  seg_IR:        {mod: IR, model: yolo11s-seg.pt, imgsz: 960,  batch: 8, epochs: 40, full: false}  # pseudo-label detections only
+  seg_IR_m_full: {mod: IR, model: yolo11m-seg.pt, imgsz: 960,  batch: 4, epochs: 50, full: true}   # final IR detections
+
+seg_v1:                                     # whole-image 2-class IR segmenter (train IR only): gray_v1 rule
+  {name: seg_IR2c, init: seg_IR_m_full, imgsz: 960, batch: 4, epochs: 50}
+
+eo_cls:                                     # -> work/cls_EO.pt (ConvNeXt-T crack classifier, train split, best val AP)
+  arch: convnext_tiny.fb_in22k_ft_in1k
+  size: 256
+  lr: 1.0e-4
+  batch: 48
+
+ir_cls:                                     # -> work/cls_IR_<tag><seed>_full.pt (train+val + test pseudo labels)
+  arch: vit_base_patch14_reg4_dinov2.lvd142m
+  size: 252
+  lr: 3.0e-5
+  batch: 32
+  seeds: [0, 1, 2]
+  pseudo_seg: seg_IR                        # the test detections pseudo labels are picked from
+  generations:                              # each adds the pseudo labels picked by the averaged scores of `from`
+    - {tag: dinoF}                          # round 0: train labels only (teacher of round 1)
+    - {tag: dinoP, pseudo: {from: dinoF, pos_pal: 400, pos_gray: 50, index: crops/pseudo_r1_index.csv}}   # round 1
+    # the 15 classifiers of the final submission, all with the round-2 pseudo labels picked by dinoP:
+    - {tag: dinoQ, pseudo: {from: dinoP, pos_pal: 600, pos_gray: 60, index: crops/pseudo_r2_index.csv}}   # B, pad 20%
+    - {tag: rctx, pad: 0.5, root: crops_ctx,                                                              # B, pad 50%
+       pseudo: {from: dinoP, pos_pal: 600, pos_gray: 60, index: crops_ctx/pseudo_index.csv}}
+    - {tag: hctx, pad: 0.5, root: crops_ctx, size: 448,                                                   # B, pad 50%, 448 px
+       pseudo: {from: dinoP, pos_pal: 600, pos_gray: 60, index: crops_ctx/pseudo_index.csv}}
+    - {tag: lgq, arch: vit_large_patch14_reg4_dinov2.lvd142m, lr: 2.5e-5, grad_ckpt: true,                # L, pad 20%
+       pseudo: {from: dinoP, pos_pal: 600, pos_gray: 60, index: crops/pseudo_r2_index.csv}}
+    - {tag: lgx, arch: vit_large_patch14_reg4_dinov2.lvd142m, lr: 2.5e-5, grad_ckpt: true,                # L, pad 50%
+       pad: 0.5, root: crops_ctx, pseudo: {from: dinoP, pos_pal: 600, pos_gray: 60, index: crops_ctx/pseudo_index.csv}}
+
+panel_types: true                           # visual types of postprocess.add_types -> work/types_k8.npz (src/panel_types.py fit,
+                                            # after the classifiers: generic DINOv2 features, PCA 32 + k-means 8, ~5 min)
+
+reason_vlm:                                 # root-cause text generator -> work/reason_lora_c15os (src/reason_vlm.py, ~20 min)
+  {epochs: 2, lr: 2.0e-4, rank: 16, diode_x: 4, ctx: 1.5, seed: 0,   # base work/pretrained/vlm/Qwen3-VL-4B-Instruct
+   canon: true, far_p: 0.5, far_min: 24}    # landscape-frame IR crops rotated upright (training and inference) +
+                                            # far-view downscale augmentation (training only); 11/19, final since 11/22

@@ -1,0 +1,38 @@
+# Official inference configuration (python run_infer.py -> submissions/infer.json; Public 0.89420).
+# Paths are relative to the repository root.
+# An experiment is another file with `base: infer.yaml` (or ../infer.yaml) plus only the keys it changes.
+eo:
+  seg: work/runs/seg_EO/weights/best.pt          # YOLO11s-seg, train split, 1280 px
+  imgsz: 1280
+  classifiers: [work/cls_EO.pt]                  # ConvNeXt-T crack classifier (scores of several are averaged)
+  conf: 0.5                                      # keep detections with confidence >= conf
+  threshold: 0.5                                 # crack if the mean classifier score >= threshold
+ir:
+  seg: work/runs/seg_IR_m_full/weights/best.pt   # YOLO11m-seg, train+val, 960 px
+  imgsz: 960
+  classifiers:                                   # DINOv2-B, round-2 pseudo labels; the 6 scores are averaged
+    - work/cls_IR_dinoQ0_full.pt                 # crops padded 20% (3 seeds)
+    - work/cls_IR_dinoQ1_full.pt
+    - work/cls_IR_dinoQ2_full.pt
+    - work/cls_IR_rctx0_full.pt                  # crops padded 50%: neighbouring panels visible (3 seeds)
+    - work/cls_IR_rctx1_full.pt
+    - work/cls_IR_rctx2_full.pt
+  conf: 0.3
+  count_palette: 1105                            # hotspots = highest-scoring panels of the palette IR images
+  count_gray: 140                                # ... and of the gray IR images, before the VLM filter
+detect: {conf: 0.05, nms_iou: 0.5}
+shape: poly                                      # simplified mask outline instead of the fitted quad
+reasons:
+  crack: 模組表面局部受損破裂，結構完整性下降。
+  hotspot: 研判為模組內部隱裂或電性異常，使局部電阻上升而產生異常發熱。
+snap:                                            # src/snap.py (grow / erode / shift in px, see its docstring)
+  EO: {grow: 2.0, outer: 1, shift: 1}
+  IR: {grow: 1.0, outer: 1, shift: 0}
+  min_keep: 0.3
+  workers: 4
+vlm:                                             # zero-shot filter of the gray-IR hotspots
+  models:                                        # both fit a 16 GB GPU (Colab T4) in fp16
+    - work/pretrained/vlm/Qwen3-VL-4B-Instruct   # Hugging Face: Qwen/Qwen3-VL-4B-Instruct
+    - work/pretrained/vlm/gemma-4-E4B-it         # Hugging Face: google/gemma-4-E4B-it
+  keep: 40
+  gpu_gib: 13                                    # per-model GPU cap; the rest is offloaded to CPU

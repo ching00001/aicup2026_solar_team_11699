@@ -1,0 +1,7 @@
+# qxh_ire3.yaml with the final IR quads buffered outwards (mitred): 0.15 px in images of small panels,
+# 0.1 px otherwise. TIoU scores full recall only while under 1% of a GT panel is uncovered, so the
+# metric prefers slightly larger polygons than the IoU optimum: held-out small-panel scenes TIoU
+# 0.90851 -> 0.91077 at 0.15, val (large panels) 0.98580 -> 0.98596 at 0.1
+# (analysis/2026-10-26/tiou_scan.py). EO gains nothing (val) and is unchanged.
+base: qxh_ire3.yaml
+ir_render: {grow_small: 0.15, grow_large: 0.1}

@@ -1,0 +1,273 @@
+{
+ "config": {
+  "eo": {
+   "seg": "work/runs/seg_EO/weights/best.pt",
+   "imgsz": 1280,
+   "classifiers": [
+    "work/cls_EO.pt"
+   ],
+   "conf": 0.5,
+   "threshold": 0.5
+  },
+  "ir": {
+   "seg": "work/runs/seg_IR_m_full/weights/best.pt",
+   "imgsz": 960,
+   "classifiers": [
+    "work/cls_IR_dinoQ0_full.pt",
+    "work/cls_IR_dinoQ1_full.pt",
+    "work/cls_IR_dinoQ2_full.pt",
+    "work/cls_IR_lgq0_full.pt",
+    "work/cls_IR_lgq1_full.pt",
+    "work/cls_IR_lgq2_full.pt",
+    "work/cls_IR_rctx0_full.pt",
+    "work/cls_IR_rctx1_full.pt",
+    "work/cls_IR_rctx2_full.pt",
+    "work/cls_IR_lgx0_full.pt",
+    "work/cls_IR_lgx1_full.pt",
+    "work/cls_IR_lgx2_full.pt",
+    "work/cls_IR_hctx0_full.pt",
+    "work/cls_IR_hctx1_full.pt",
+    "work/cls_IR_hctx2_full.pt"
+   ],
+   "conf": 0.3,
+   "count_palette": 1105,
+   "count_gray": 140
+  },
+  "detect": {
+   "conf": 0.05,
+   "nms_iou": 0.5
+  },
+  "shape": "poly",
+  "reasons": {
+   "crack": "模組表面局部受損破裂，結構完整性下降。",
+   "hotspot": "研判為模組內部隱裂或電性異常，使局部電阻上升而產生異常發熱。",
+   "hotspot_gray": "疑似旁路二極體動作或電池串內部故障，使該區段發電異常。"
+  },
+  "snap": {
+   "EO": {
+    "grow": 2.0,
+    "outer": 1,
+    "shift": 1
+   },
+   "IR": {
+    "grow": 1.0,
+    "outer": 1,
+    "shift": 0
+   },
+   "min_keep": 0.3,
+   "workers": 4
+  },
+  "vlm": {
+   "models": [
+    "work/pretrained/vlm/Qwen3-VL-4B-Instruct",
+    "work/pretrained/vlm/gemma-4-E4B-it"
+   ],
+   "keep": 40,
+   "gpu_gib": 13
+  },
+  "name": "qllxh_dio",
+  "ir_render": {
+   "shift": [
+    0.2,
+    0.25
+   ],
+   "lam": 0.5,
+   "tau": 1,
+   "c_small": 0.3333,
+   "c_large": 0.3333,
+   "split": 3000,
+   "workers": 4,
+   "c_palette": 0.3333,
+   "grow_small": 0.15,
+   "grow_large": 0.1,
+   "c_hot": 0.45
+  },
+  "eo_render": {
+   "shift": [
+    0.0,
+    0.0
+   ],
+   "lam": 0.5,
+   "tau": 1,
+   "c_small": 0.5,
+   "c_large": 0.5,
+   "workers": 10
+  }
+ },
+ "stage_keys": {
+  "det_EO": "c00f061dc0c3913904d6",
+  "cls_EO": [
+   "8ad1d8514dffdbb27d8c"
+  ],
+  "det_IR": "c99d64fb70fc3ad8b456",
+  "cls_IR": [
+   "7838ae942e0f6121e60d",
+   "9c1ec84c9b482e5c7725",
+   "13f8cbe5002cf783bd81",
+   "89d8429528f3001e2d39",
+   "84aea1e669fd530e4725",
+   "58e4fbd4bcbac02e8f07",
+   "c64f6b76cd1a3334ed34",
+   "5a414331ade3aa1d0b2d",
+   "75e536b56aa6039d0903",
+   "3a4c99be1da286622d44",
+   "90942769e3da751c52f2",
+   "3696cf4db05b2402b7ec",
+   "07f6d05751f9dafd5e9c",
+   "d54c9d9ce3ce2e6bda12",
+   "44a89ccae740f50659d6"
+  ],
+  "make": "0c742a82cf6dc7a88d03",
+  "snap": "5ba4ef6946776dd74f6c",
+  "vlm": [
+   "c02297855f44397f15b2",
+   "4ef40004d81a1a4304c3"
+  ],
+  "ir_render": "29f2e3407428da89983b",
+  "eo_render": "02f73c2b7b335a13f6e9"
+ },
+ "ir_thresholds": {
+  "cls_IR_palette": 0.8314193467299144,
+  "cls_IR": 0.11072890684008599
+ },
+ "counts": {
+  "crack": 58,
+  "hotspot_palette": 1105,
+  "hotspot_gray": 40,
+  "objects": 63834
+ },
+ "gray_hotspots_vlm": {
+  "candidates": 140,
+  "kept": 40
+ },
+ "env": {
+  "torch": "2.11.0.dev20251223+cu128",
+  "torchvision": "0.25.0.dev20251223+cu128",
+  "ultralytics": "8.4.177",
+  "timm": "1.0.22",
+  "transformers": "5.20.1",
+  "numpy": "2.2.6",
+  "cv2": "4.12.0"
+ },
+ "python": "3.12.3",
+ "minutes": 0.2,
+ "created": "2026-11-30 01:20:59",
+ "postprocess": [
+  {
+   "step": "model",
+   "changed": 0,
+   "md5": "2acf5328"
+  },
+  {
+   "step": "gray_v1",
+   "changed": 7,
+   "md5": "5befb30e"
+  },
+  {
+   "step": "overexposed",
+   "changed": 23,
+   "md5": "40e3346e"
+  },
+  {
+   "step": "gray_pair",
+   "changed": 6,
+   "md5": "12a05b23"
+  },
+  {
+   "step": "warm_pair_2",
+   "changed": 17,
+   "md5": "f0251a73"
+  },
+  {
+   "step": "warm_pair_10",
+   "changed": 12,
+   "md5": "04b929bf"
+  },
+  {
+   "step": "merge",
+   "changed": 19,
+   "md5": "d3cef815"
+  },
+  {
+   "step": "merge_wide",
+   "changed": 16,
+   "md5": "e2c3d767"
+  },
+  {
+   "step": "palette_crack",
+   "changed": 8,
+   "md5": "f1ac69a3"
+  },
+  {
+   "step": "crack_views",
+   "changed": 3,
+   "md5": "1402f66a"
+  },
+  {
+   "step": "gray_split",
+   "changed": 151,
+   "md5": "31b50ff8"
+  },
+  {
+   "step": "gray_fill",
+   "changed": 312,
+   "md5": "d6cd5494"
+  },
+  {
+   "step": "right_trim",
+   "changed": 25,
+   "md5": "1b9b5a8b"
+  },
+  {
+   "step": "add_types",
+   "changed": 40,
+   "md5": "d65724ef"
+  },
+  {
+   "step": "uniform_bright",
+   "changed": 10,
+   "md5": "58f01762"
+  },
+  {
+   "step": "reasons",
+   "changed": 1262,
+   "md5": "f6c0ae17"
+  },
+  {
+   "step": "sp_noov",
+   "changed": 22740,
+   "md5": "83877714"
+  },
+  {
+   "step": "geom3",
+   "changed": 36369,
+   "md5": "a250c76b"
+  },
+  {
+   "step": "eo_split",
+   "changed": 116,
+   "md5": "63bdbbd7"
+  },
+  {
+   "step": "eo_bar",
+   "changed": 15,
+   "md5": "a19409aa"
+  },
+  {
+   "step": "eo_islands",
+   "changed": 44,
+   "md5": "a5bc4b00"
+  },
+  {
+   "step": "tiny_split",
+   "changed": 8,
+   "md5": "bc1dfbed"
+  },
+  {
+   "step": "eo_residual",
+   "changed": 56,
+   "md5": "d50badac"
+  }
+ ],
+ "config_file": "configs\\exp\\qllxh_dio.yaml"
+}

@@ -1,0 +1,6 @@
+# qxh_ir3.yaml plus the same inverse rendering on the EO panels (src/ir_render.py, final step eo_render):
+# EO GT vertices are floats, so the truncated -> true offset is uniform and c = 0.5; no final EO shift.
+# Val (YOLO11s EO, train split): EO IoU 0.9906 -> 0.9931, panels 6000-12000 px 0.9795 -> 0.9879
+# (analysis/2026-10-25/render_eo_test.py).
+base: qxh_ir3.yaml
+eo_render: {shift: [0.0, 0.0], lam: 0.5, tau: 1, c_small: 0.5, c_large: 0.5, workers: 4}

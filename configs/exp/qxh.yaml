@@ -1,0 +1,14 @@
+# Three kinds of hotspot classifiers, 3 seeds each, plain mean: dinoQ (pad 20%, 252 px),
+# rctx (pad 50%, 252 px) and hctx (pad 50%, 448 px).
+base: ../infer.yaml
+ir:
+  classifiers:
+    - work/cls_IR_dinoQ0_full.pt
+    - work/cls_IR_dinoQ1_full.pt
+    - work/cls_IR_dinoQ2_full.pt
+    - work/cls_IR_rctx0_full.pt
+    - work/cls_IR_rctx1_full.pt
+    - work/cls_IR_rctx2_full.pt
+    - work/cls_IR_hctx0_full.pt
+    - work/cls_IR_hctx1_full.pt
+    - work/cls_IR_hctx2_full.pt

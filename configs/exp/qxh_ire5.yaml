@@ -1,0 +1,6 @@
+# qxh_ire4.yaml with offset 0.45 for hotspot-labelled IR panels (others keep 1/3). Train hotspot polygons
+# have fewer integer vertices than the other panels of the same image (0.649 vs 0.750); in train images
+# whose ordinary panels prefer an offset of 0.2-0.4 (like the test palette scenes), hotspot panels prefer
+# 0.45 (analysis/2026-10-28/mask_label_leak.py, 文獻回顧.md §6.2).
+base: qxh_ire4.yaml
+ir_render: {c_hot: 0.45}

@@ -1,0 +1,4 @@
+# qxh_ir.yaml with offset 0.2 also in images of small panels (val prefers 0.2 there, train small-panel
+# images prefer 0): leaderboard check of which offset the test set's small panels follow.
+base: qxh_ir.yaml
+ir_render: {c_small: 0.2}

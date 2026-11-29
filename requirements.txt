@@ -1,0 +1,23 @@
+# Single environment for training and inference.
+# Tested: Windows 11, Python 3.12.3, NVIDIA RTX 5060 Ti 16 GB, CUDA 12.8.
+# Install torch / torchvision first, built for your GPU and CUDA. Tested with
+#   torch==2.11.0.dev20251223+cu128  torchvision==0.25.0.dev20251223+cu128  (RTX 50 cards need a cu128 build)
+# On Google Colab keep the preinstalled torch.
+ultralytics==8.4.177
+timm==1.0.22
+transformers==5.20.1    # >= 5 for the Qwen3.5 / Gemma 4 VLMs
+tokenizers==0.23.3
+huggingface_hub==2.2.0
+safetensors==0.8.0
+accelerate==1.12.0
+numpy==2.2.6
+pillow==11.2.1
+opencv-python==4.12.0.88
+shapely==2.1.1
+scipy==1.13.1
+scikit-learn==1.7.2
+PyYAML==6.0.2
+matplotlib==3.10.1      # also pulled in by ultralytics; postprocess (matplotlib.path), ir_palette (SOM start colours)
+tqdm==4.67.1
+bert-score==0.3.13      # text metric; MBR decoding of the reason generator (src/reason_vlm.py)
+peft==0.21.3            # LoRA of the reason generator (src/reason_vlm.py)
