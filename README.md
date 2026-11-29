@@ -43,7 +43,10 @@ docs/final.manifest.json  產生最終提交檔時的 manifest：完整設定、
 
 ## 3. 權重
 
-1. 下載本隊訓練的權重：【待填：權重下載連結】（約 10 GB）。放到 `work/`，保留目錄結構。
+1. 下載本隊訓練的權重（約 10 GB，https://huggingface.co/ching0206/aicup2026_solar_team_11699），放到 `work/`、保留目錄結構：
+   ```bash
+   hf download ching0206/aicup2026_solar_team_11699 --local-dir work
+   ```
 2. 執行 `python tools/check_weights.py` 校驗，全部 OK 再繼續。
 3. 執行 `python tools/download_models.py` 下載第三方模型：
    - 兩個 VLM 依固定版本下載到 `work/pretrained/vlm/`，約 23 GB。
