@@ -11,7 +11,8 @@ crack_views; gray_split takes ~2 min; sp_noov + geom3 ~0.3 min). In `reasons`, t
 of every crack / hotspot (src/reason_vlm.py; ~80 min on an RTX 5060 Ti from an empty cache, each sentence cached by its
 input content in work/cache/reason_items_*.json, so a changed submission only generates its new items). `sp_noov`,
 `geom3` and the merged-box / island steps after them (`eo_split`, `eo_bar`, `eo_islands`, `tiny_split`,
-`eo_residual`; ~4 min) run after `reasons` so all cached anomaly crop keys and sentences stay untouched.
+`eo_residual`; ~4 min) run after `reasons` so all cached anomaly crop keys and sentences stay untouched. `seq_trim` (the
+last step, ~15 min: EO SIFT same-place pairs + IR registration) only relabels hotspots, polygons unchanged.
 """
 import argparse
 import hashlib
@@ -31,7 +32,7 @@ REF = {"model": "2acf5328", "gray_v1": "5befb30e", "overexposed": "40e3346e", "g
        "warm_pair_2": "f0251a73", "warm_pair_10": "04b929bf", "crack_views": "1402f66a", "gray_split": "31b50ff8",
        "gray_fill": "d6cd5494", "reasons": "f6c0ae17", "sp_noov": "83877714", "geom3": "a250c76b",
        "eo_split": "63bdbbd7", "eo_bar": "a19409aa", "eo_islands": "a5bc4b00", "tiny_split": "bc1dfbed",
-       "eo_residual": "d50badac"}
+       "eo_residual": "d50badac", "seq_trim": "ef8c2870"}
 # the uploaded final before gray_split (LB 0.9139674, 11/12): the new final may differ only in the gray_split frames
 REF_FINAL = os.path.join(ROOT, "submissions", "final_1402f66a_presplit.json")
 # the uploads of 11/19: addDM20 (= delR25 file + add_types ranks 1-20, LB 0.9149545) may differ from reasons_sub only
@@ -48,8 +49,10 @@ REF_GEOM3 = os.path.join(ROOT, "submissions", "final_83877714_geom3.json")
 # after eo_islands must equal the bundle, and the final may differ from it only in the tiny_split frames
 REF_BUNDLE = os.path.join(ROOT, "submissions", "final_63bdbbd7_bar15_isl44.json")
 # the 11/29 final bc1dfbed (LB 0.9160633, = the submission after tiny_split) and the 11/30 probe eov3 (= bc1dfbed +
-# eo_residual, LB 0.9164360): the final must equal eov3 exactly
+# eo_residual, LB 0.9164360): the submission after eo_residual must equal eov3 exactly
 REF_EOV3 = os.path.join(ROOT, "submissions", "final_bc1dfbed_eov3.json")
+# the 12/03 probe seq15 (= d50badac + seq_trim, LB 0.9170661): the final must equal it exactly
+REF_SEQ15 = os.path.join(ROOT, "submissions", "final_d50badac_rm_seq15.json")
 # root-cause text generator (src/reason_vlm.py): LoRA adapter from run_train.py (ctx 1.5 + canon + scale augmentation,
 # 11/19), MBR over 8 beam hypotheses. Replaced reason_lora_c15 on 11/22, after final_43d21f48_canon.json (the same
 # geometry and labels with these sentences) scored exactly the final's Public columns on 11/21 (0.9149545, F1_TEXT 1.0)
@@ -182,6 +185,10 @@ def main():
     new, n, res_info = pp.eo_residual(sub)
     print("  eo_residual:", res_info)
     step("eo_residual", new, n)
+    eores_sub = sub
+    new, n, seq_info = pp.seq_trim(sub, rows, groups, manifest)
+    print("  seq_trim:", seq_info)
+    step("seq_trim", new, n)
 
     path = os.path.join(ROOT, "submissions", a.name + ".json")
     with open(path, "w", encoding="utf-8") as f:
@@ -213,7 +220,8 @@ def main():
         print("vs %s (uploaded 11/21, reason_lora_c15os sentences, reasons compared too): %d of %d images differ "
               "(add_types 21-40 changed %d)%s" % (os.path.basename(REF_CANON), len(diff), len(ref), len(ext_frames),
                                                   "  OK" if diff == ext_frames else "  CHECK: %s" % sorted(diff ^ ext_frames)[:10]))
-    for ref_path, cur_sub in ((REF_SPNOOV, spnoov_sub), (REF_GEOM3, geom3_sub), (REF_BUNDLE, bundle_sub), (REF_EOV3, sub)):
+    for ref_path, cur_sub in ((REF_SPNOOV, spnoov_sub), (REF_GEOM3, geom3_sub), (REF_BUNDLE, bundle_sub),
+                              (REF_EOV3, eores_sub), (REF_SEQ15, sub)):
         if a.verify and os.path.exists(ref_path):
             ref = json.load(open(ref_path, encoding="utf-8"))
             diff = [k for k in ref if ref[k] != cur_sub.get(k)]

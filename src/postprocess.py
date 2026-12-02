@@ -100,7 +100,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
 from common import TEST_DIR, WORK, cap_vertices, crop_quad, image_path, imread_rgb, test_names
-from ir_palette import normalize_ir
+from ir_palette import normalize_ir, to_gray
 
 CONF = 0.3          # IR detections in the submission (config ir.conf)
 GRAY_TOP = 140      # the classifier's gray hotspot candidates before the VLM filter (config ir.count_gray)
@@ -1422,3 +1422,199 @@ def eo_residual(sub):
         info["bar"] += len(d2)
         info["added"] += len(P2) - len(sp)
     return out, info["grid"] + info["bar"], dict(info)
+
+
+# ------------------------------------------------- seq_trim (12/03, last step)
+# The largest group of palette frames that show the same place (linked across frames) was annotated less often than
+# its scores say (解決方案.md 11/22 sequence offset; refit 12/02 on the 45 LB category constraints: -0.66 log-odds).
+# Probe seq15 (= d50badac + this step, ef8c2870): LB 12/03 0.9170661, hotspot 0.70536 -> 0.70795, about 6.5 Public
+# panels with 1.3 hits (precision 0.20 < the pre-registered 0.30). Ported from analysis/2026-11-04/palette_tracks.py
+# (same-place pairs), analysis/2026-11-18/ir_register.py (IR registration) and analysis/2026-12-02/build_cpu_probes.py.
+SEQ_K = 15
+SEQ_MIN_INLIERS = 60      # EO SIFT + RANSAC inliers of a same-place pair (a different place gives ~10)
+SEQ_NCC_MARGIN = 0.03     # IR registration: best NCC peak over the best peak beyond 0.6 panel
+SEQ_MIN_OVERLAP = 0.25
+# M0 + overexposed + in-sequence logit fitted on the 45 LB category constraints (frozen 12/02, like add_types' model):
+# [1, logit p, right half, dark, marker, overlay, overexposed frame, in the largest sequence]
+SEQ_THETA = np.array([-1.482578712619494, 0.8356020901897856, -0.8974823647883928, 0.6718760030300008,
+                      0.9971818721339959, -0.48142833762088955, 1.499975615488517, -0.6637829795468387])
+
+
+def _same_place_pairs(manifest, min_inl=SEQ_MIN_INLIERS):
+    """Palette frame pairs (a, b) showing the same place with at least one panel link: EO SIFT + RANSAC homography
+    between the 12 most similar 64x36 EO thumbnails, carried to IR by the dual camera's fixed EO->IR scale, snapped
+    onto the other frame's IR panels; the pair counts when a mapped IR quad overlaps a panel with IoU > 0.5."""
+    sk = manifest["stage_keys"]
+    d_ir = pickle.load(open(os.path.join(WORK, "cache", "det", sk["det_IR"] + ".pkl"), "rb"))
+    d_eo = pickle.load(open(os.path.join(WORK, "cache", "det", sk["det_EO"] + ".pkl"), "rb"))
+    pal = [n for n in test_names() if d_ir["test/IR/image/%s.jpg" % n]["palette"]]
+    quads = {n: [np.asarray(d["quad"], float) for d in d_ir["test/IR/image/%s.jpg" % n]["dets"] if d["conf"] >= CONF]
+             for n in pal}
+    ratios = []
+    for n in pal:
+        ae = [Polygon(d["quad"]).area for d in d_eo["test/EO/image/%s.jpg" % n]["dets"] if d["conf"] >= 0.5]
+        ai = [Polygon(q).area for q in quads[n]]
+        if len(ae) >= 5 and len(ai) >= 5:
+            ratios.append(np.sqrt(np.median(ai) / np.median(ae)))
+    s = float(np.median(ratios))
+    S = np.array([[s, 0, 320 - 960 * s], [0, s, 256 - 540 * s], [0, 0, 1.0]])
+
+    def thumb(n):
+        a = np.asarray(Image.open(image_path("test", "EO", n)).convert("L").resize((64, 36)), np.float32).ravel()
+        a -= a.mean()
+        return a / (np.linalg.norm(a) + 1e-6)
+    F = np.stack([thumb(n) for n in pal])
+    sift = cv2.SIFT_create(nfeatures=4000)
+    kp = {}
+    for n in pal:
+        g = cv2.cvtColor(imread_rgb(image_path("test", "EO", n)), cv2.COLOR_RGB2GRAY)
+        kp[n] = sift.detectAndCompute(g, (g > 8).astype(np.uint8))
+    bf = cv2.BFMatcher()
+    pairs, done = set(), set()
+    for a_i, a in enumerate(pal):
+        for b_i in np.argsort(-(F @ F[a_i]))[1:13]:
+            b = pal[b_i]
+            if (b, a) in done:
+                continue
+            done.add((a, b))
+            (ka, da), (kb, db) = kp[a], kp[b]
+            if da is None or db is None:
+                continue
+            good = [x[0] for x in bf.knnMatch(da, db, k=2) if len(x) == 2 and x[0].distance < 0.75 * x[1].distance]
+            if len(good) < min_inl:
+                continue
+            H, mask = cv2.findHomography(np.float32([ka[g.queryIdx].pt for g in good]),
+                                         np.float32([kb[g.trainIdx].pt for g in good]), cv2.RANSAC, 4.0)
+            if H is None or mask.sum() < min_inl or not quads[a] or not quads[b]:
+                continue
+            Hir = S @ H @ np.linalg.inv(S)
+            cB = np.array([q.mean(0) for q in quads[b]])
+            mapped = [cv2.perspectiveTransform(q.reshape(-1, 1, 2).astype(np.float32), Hir).reshape(-1, 2) for q in quads[a]]
+            shift = np.zeros(2)
+            for _ in range(3):  # snap: median offset to the nearest panel centre
+                cm = np.array([q.mean(0) for q in mapped]) + shift
+                d = np.linalg.norm(cm[:, None] - cB[None], axis=2)
+                nn = d.argmin(1)
+                ok = d[np.arange(len(cm)), nn] < 25
+                if ok.sum() < 3:
+                    break
+                shift += np.median(cB[nn[ok]] - cm[ok], 0)
+            PB = [Polygon(q).buffer(0) for q in quads[b]]
+            for q in mapped:
+                P = Polygon(q + shift).buffer(0)
+                if not P.is_empty and any(P.intersection(pb).area / max(P.union(pb).area, 1e-9) > 0.5
+                                          for pb in PB if P.intersects(pb)):
+                    pairs.add((a, b))
+                    break
+    return sorted(pairs)
+
+
+def _masked_ncc(a, ma, b, mb):
+    """NCC of a and b over their mask overlap for every integer shift (b moved by (dy, dx)), Padfield-style."""
+    H, W = a.shape
+    sh = (2 * H, 2 * W)
+
+    def corr(x, y):  # sum over p of x(p) * y(p + s)
+        return np.fft.irfft2(np.conj(np.fft.rfft2(x, sh)) * np.fft.rfft2(y, sh), sh)
+    n = corr(ma, mb)
+    sa, sb = corr(a, mb), corr(ma, b)
+    saa, sbb = corr(a * a, mb), corr(ma, b * b)
+    sab = corr(a, b)
+    n_safe = np.maximum(n, 1)
+    cov = sab - sa * sb / n_safe
+    va = np.maximum(saa - sa * sa / n_safe, 1e-9)
+    vb = np.maximum(sbb - sb * sb / n_safe, 1e-9)
+    ncc = cov / np.sqrt(va * vb)
+    ncc[~(n >= SEQ_MIN_OVERLAP * min(ma.sum(), mb.sum()))] = -1
+    return ncc
+
+
+def _ir_linked_pairs(pairs, rows):
+    """The pairs whose IR images register (masked NCC of the LUT-inverted gray images clipped at the panel p90,
+    translation only, best peak >= SEQ_NCC_MARGIN over the best peak beyond 0.6 panel) and where at least one panel
+    centre of a, moved by the shift, falls inside a panel of b."""
+    pal = [r for r in rows if r["pal"]]
+    byimg = collections.defaultdict(list)
+    for j, r in enumerate(pal):
+        byimg[r["img"][:-4]].append(j)
+    key_of = {r["img"][:-4]: r["key"] for r in pal}
+    cen = np.array([r["quad"].mean(0) for r in pal])
+    side = np.array([np.sqrt(abs(np.cross(r["quad"][2] - r["quad"][0], r["quad"][3] - r["quad"][1])) / 2) for r in pal])
+
+    def prep(key):
+        g = to_gray(imread_rgb(os.path.join(os.path.dirname(TEST_DIR), key)))[..., 0].astype(np.float64)
+        m = (g > 8).astype(np.float64)
+        return np.minimum(g, np.percentile(g[m > 0], 90)) * m, m
+    cache, out = {}, []
+    for a, b in pairs:
+        for n in (a, b):
+            if n not in cache:
+                cache[n] = prep(key_of[n])
+        (ga, ma), (gb, mb) = cache[a], cache[b]
+        ncc = _masked_ncc(ga, ma, gb, mb)
+        H, W = ga.shape
+        iy, ix = np.unravel_index(int(np.argmax(ncc)), ncc.shape)
+        ps = np.median(side[byimg[a]])
+        yy, xx = np.meshgrid(np.arange(2 * H), np.arange(2 * W), indexing="ij")
+        dy = np.minimum(np.abs(yy - iy), 2 * H - np.abs(yy - iy))
+        dx = np.minimum(np.abs(xx - ix), 2 * W - np.abs(xx - ix))
+        if ncc[iy, ix] - ncc[(dy ** 2 + dx ** 2) > (0.6 * ps) ** 2].max() < SEQ_NCC_MARGIN:
+            continue
+        s = np.array([ix if ix < W else ix - 2 * W, iy if iy < H else iy - 2 * H], float)
+        if any(Path(pal[z]["quad"]).contains_point(cen[x] + s) for x in byimg[a] for z in byimg[b]):
+            out.append((a, b))
+    return out
+
+
+def largest_palette_sequence(manifest, rows):
+    """Frame names of the largest connected group of palette frames linked by _ir_linked_pairs."""
+    parent = {}
+
+    def find(x):
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for a, b in _ir_linked_pairs(_same_place_pairs(manifest), rows):
+        parent[find(a)] = find(b)
+    comps = collections.defaultdict(set)
+    for x in list(parent):
+        comps[find(x)].add(x)
+    return max(comps.values(), key=len) if comps else set()
+
+
+def seq_trim(sub, rows, groups, manifest, k=SEQ_K):
+    """The k palette hotspots of the largest linked sequence with the lowest SEQ_THETA probability -> solar_panel
+    (points unchanged). groups: visual type group of every row (run_final.panel_groups)."""
+    seq = largest_palette_sequence(manifest, rows)
+    ox = {img for img, _ in overexposed_picks(rows)}
+    pal = [j for j, r in enumerate(rows) if r["pal"]]
+    Z, cand = [], []
+    for t, j in enumerate(pal):
+        r = rows[j]
+        x = np.clip(r["p"], 1e-4, 1 - 1e-4)
+        name = r["img"][:-4]
+        Z.append([1.0, np.log(x / (1 - x)), float(r["quad"].mean(0)[0] / 640 >= 0.5), float(groups[j] == "dark"),
+                  float(groups[j] == "marker"), float(groups[j] == "overlay"), float(name in ox), float(name in seq)])
+        m = _match_object(sub[r["key"]], r["quad"])
+        if name in seq and m >= 0 and sub[r["key"]][m]["label"] == "hotspot":
+            cand.append(t)
+    P = 1 / (1 + np.exp(-np.clip(np.asarray(Z) @ SEQ_THETA, -50, 50)))
+    cand = np.asarray(cand, int)
+    out, n = dict(sub), 0
+    for t in cand[np.argsort(P[cand], kind="stable")][:k]:
+        r = rows[pal[t]]
+        q = Polygon(r["quad"]).buffer(0)
+        best = (0.0, -1)
+        for i, o in enumerate(out[r["key"]]):
+            if o["label"] == "hotspot":
+                g = Polygon(np.asarray(o["points"], float).reshape(-1, 2)).buffer(0)
+                if g.intersects(q):
+                    best = max(best, (g.intersection(q).area / g.union(q).area, i))
+        if best[0] > 0.5:
+            objs = list(out[r["key"]])
+            objs[best[1]] = dict(label="solar_panel", points=objs[best[1]]["points"])
+            out[r["key"]] = objs
+            n += 1
+    return out, n, dict(sequence_frames=len(seq), candidates=len(cand), relabelled=n)

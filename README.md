@@ -1,13 +1,13 @@
 # AI CUP 2026 太陽能板瑕疵檢測與根因分析
 
 ```bash
-python run_final.py                                      # 最終提交檔 → submissions/final.json（md5 d50badac）
+python run_final.py                                      # 最終提交檔 → submissions/final.json（md5 ef8c2870）
 python run_train.py --config configs/train_final.yaml    # 從原始資料重新訓練最終提交檔用到的全部模型
 ```
 
-最終提交檔由三部分組成：模型推論（`configs/exp/qllxh_dio.yaml`）、22 步規則後處理（`src/postprocess.py`），以及 VLM 依影像生成的根因句。全部由程式自動產生，沒有人工標註，也沒有人工修改任何測試資料或預測結果。
+最終提交檔由三部分組成：模型推論（`configs/exp/qllxh_dio.yaml`）、23 步規則後處理（`src/postprocess.py`），以及 VLM 依影像生成的根因句。全部由程式自動產生，沒有人工標註，也沒有人工修改任何測試資料或預測結果。
 
-- Public Leaderboard：0.9164360（crack 0.99412、hotspot 0.70536、solar_panel 0.94238、F1_TEXT 1.0）。
+- Public Leaderboard：0.9170661（crack 0.99412、hotspot 0.70795、solar_panel 0.94248、F1_TEXT 1.0）。
 - 用提供的權重重跑，輸出逐位元相同。方法細節與實驗見技術報告。
 
 ## 目錄
@@ -73,10 +73,10 @@ python run_final.py            # → submissions/final.json、submissions/final.
 python run_final.py --verify   # 另外把每一步的 md5 和我們產生最終提交檔時的值比對，逐步印出 OK
 ```
 
-- 每一步會印出改動數和輸出的 md5。最後一步 eo_residual 之後應為 `d50badac`，對照檔是 `docs/final.manifest.json`。
+- 每一步會印出改動數和輸出的 md5。最後一步 seq_trim 之後應為 `ef8c2870`，對照檔是 `docs/final.manifest.json`。
 - 時間（RTX 5060 Ti 16 GB）：
-  - 從零跑完約 5.5 小時，其中 IR 分類約 2.7 小時、EO 反向渲染約 35 分鐘、1,262 句根因生成約 82 分鐘。
-  - 有快取時約 25 分鐘。
+  - 從零跑完約 5.8 小時，其中 IR 分類約 2.7 小時、EO 反向渲染約 35 分鐘、1,262 句根因生成約 82 分鐘、seq_trim 約 15 分鐘。
+  - 有快取時約 35 分鐘。
 - 快取：每個階段的結果依「設定、權重的 sha256、上游結果、程式碼、套件版本」的雜湊存在 `work/cache/`。任何一項改變都會重算，不會誤用舊結果。
 - 15 個 IR 分類器依 GPU 記憶體分批載入。分類期間 PyTorch 最多使用顯示卡記憶體的 80%。
 
@@ -138,6 +138,7 @@ python run_final.py
 | eo_islands | 沒有任何預測蓋到的 EO 非黑區補上面板 | 44 片 |
 | tiny_split | 極小面板灰階 IR 殘留的合併框，用同樣的網格切開 | 8 框 → 21 片 |
 | eo_residual | 前面留下的 EO 合併框：網格誤差放寬到 0.45；比整張圖的完整面板和最近 6 個鄰框都大 1.6 倍的深色框，沿鋁框條切開 | 56 框 → 208 片 |
+| seq_trim | 拍到同一地點的偽彩色影格（EO SIFT＋RANSAC 配對、IR 正規化互相關對位）連成群，最大一群標註得比分數預期少；依固定校準模型取該群機率最低的 15 片熱點 → solar_panel，多邊形不動 | 15 |
 
 改動欄是該步驟改變的物件數。每一步的改動數和輸出 md5 都記錄在 manifest。
 
